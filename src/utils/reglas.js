@@ -25,7 +25,7 @@ const telefonoValido = t => /^\+?\d[\d ]{7,13}\d$/.test(String(t || '').trim());
 //   requiereContacto: el ítem exige nombre y teléfono del usuario (p. ej. atención de usuario).
 //   nombresDelegados: nombres de los delegados de la delegación, para detectar a un delegado
 //                     aunque el funcionario no haya marcado la casilla.
-function evaluarPuntaje({ usuarioEsDelegado, esCoordinacion, contactoNombre, contactoTelefono, requiereContacto, nombresDelegados = [] }) {
+function evaluarPuntaje({ usuarioEsDelegado, esCoordinacion, contactoNombre, contactoTelefono, contactoRut, requiereContacto, nombresDelegados = [] }) {
   const nombre = normalizar(contactoNombre);
   if (usuarioEsDelegado || (nombre && nombresDelegados.some(n => normalizar(n) === nombre))) {
     return { puntua: false, motivo: 'El usuario atendido es el delegado: se considera «otra gestión» y no puntúa (regla 1).' };
@@ -35,6 +35,11 @@ function evaluarPuntaje({ usuarioEsDelegado, esCoordinacion, contactoNombre, con
   }
   if (requiereContacto && (!nombre || !telefonoValido(contactoTelefono))) {
     return { puntua: false, motivo: 'Sin nombre y teléfono del usuario la gestión no puntúa (regla 2).' };
+  }
+  // El RUT identifica al vecino: sin él no se puede comprobar que la atención existió
+  // ni evitar que la misma consulta se registre muchas veces.
+  if (requiereContacto && !String(contactoRut || '').trim()) {
+    return { puntua: false, motivo: 'Sin el RUT del usuario atendido la gestión no puntúa: es lo que permite identificar al vecino (regla 2).' };
   }
   return { puntua: true, motivo: null };
 }

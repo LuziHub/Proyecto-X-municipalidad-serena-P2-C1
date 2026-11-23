@@ -30,7 +30,7 @@ test('cada rol ve únicamente los módulos que le corresponden', async () => {
   assert.ok(!modulosCon(c, 'coordinador', 'ver').includes('roles'));
   assert.ok(modulosCon(c, 'coordinador', 'ver').includes('usuarios'));
   assert.ok(modulosCon(c, 'delegado', 'ver').includes('usuarios') && !modulosCon(c, 'delegado', 'ver').includes('roles'));
-  assert.equal(modulosCon(c, 'superadmin', 'ver').length, 22);
+  assert.equal(modulosCon(c, 'superadmin', 'ver').length, 23);
   assert.deepEqual(modulosCon(c, 'consultor', 'crear'), []);
   assert.ok(modulosCon(c, 'consultor', 'ver').includes('reportes'));
   // los módulos plantilla solo tienen la acción "ver"
@@ -60,7 +60,7 @@ test('Funcionario: solo registra y consulta atenciones', async () => {
   const c = await conRoles();
   const f = c.demo.funcionario.token;
   assert.equal((await ver(c, 'funcionario', '/atenciones')).statusCode, 200);
-  const nueva = await c.llamar('POST', '/atenciones', { token: f, body: { solicitante: 'Rosa Díaz', id_tipo: 1, id_sub_atencion: 1, descripcion: 'Luz apagada' } });
+  const nueva = await c.llamar('POST', '/atenciones', { token: f, body: { solicitante: 'Rosa Díaz', rut_solicitante: '12345678-5', id_tipo: 1, id_sub_atencion: 1, descripcion: 'Luz apagada' } });
   assert.equal(nueva.statusCode, 201);
   for (const ruta of ['/usuarios', '/roles', '/delegaciones', '/tipos-atencion', '/items-metas', '/sub-atenciones']) {
     assert.equal((await ver(c, 'funcionario', ruta)).statusCode, 403, ruta);

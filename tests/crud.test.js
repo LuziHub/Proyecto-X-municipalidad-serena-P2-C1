@@ -92,7 +92,7 @@ test('los usuarios se ven por delegación (alcance Autorizado) y las contraseña
 });
 
 // ── Ingreso de atención ─────────────────────────────────────────────────────
-const ATENCION = { solicitante: 'Mario Gómez', id_tipo: 1, id_sub_atencion: 1, descripcion: 'Poste con luz intermitente' };
+const ATENCION = { solicitante: 'Mario Gómez', rut_solicitante: '12345678-5', id_tipo: 1, id_sub_atencion: 1, descripcion: 'Poste con luz intermitente' };
 
 test('la atención guarda delegación y responsable de la sesión y devuelve su identificador', async () => {
   const c = await nuevo();

@@ -23,6 +23,7 @@ const CALCULOS = ['conteo', 'emergencia', 'tubo', 'felicitacion', 'reclamo'];
 const ACTIVA = ['Activa', 'Inactiva'];
 const ESTADOS_CARTA = ['En proceso', 'Aprobada', 'Finalizada', 'No aplica'];
 const PRONUNCIAMIENTOS = ['Gabinete', 'Delegado', 'Alcaldesa', 'No aplica'];
+const CARGOS_DIRECTIVA = ['Presidente', 'Vicepresidente', 'Secretario', 'Tesorero', 'Director', 'Delegado', 'Otro'];
 
 const codigo = (max = 10) => ({ col: 'codigo', etiqueta: 'Código', tipo: 'texto', req: true, max, patron: CODIGO, mensajePatron: `El código ${MSG_CODIGO}`, unico: true });
 const nombre = (max = 100) => ({ col: 'nombre', etiqueta: 'Nombre', tipo: 'texto', req: true, min: 2, max, patron: TEXTO, mensajePatron: `El nombre ${MSG_TEXTO}` });
@@ -132,20 +133,22 @@ const MODULOS_API = {
       JOIN sub_atenciones s ON s.id_sub_atencion = a.id_sub_atencion
       JOIN delegaciones d ON d.id_delegacion = a.id_delegacion
       JOIN usuarios u ON u.id_usuario = a.id_responsable`,
-    select: `a.id_atencion AS id, a.identificador_atencion, a.solicitante, a.id_tipo, t.nombre AS tipo,
+    select: `a.id_atencion AS id, a.identificador_atencion, a.solicitante, a.rut_solicitante, a.id_tipo, t.nombre AS tipo,
       a.id_sub_atencion, s.nombre AS sub_atencion, a.descripcion, a.id_delegacion, d.codigo AS delegacion_codigo,
       d.nombre AS delegacion, a.id_responsable, u.nombre AS responsable, a.fecha_registro`,
-    busqueda: ['a.identificador_atencion', 'a.solicitante', 'a.descripcion', 't.nombre', 's.nombre', 'u.nombre'],
+    busqueda: ['a.identificador_atencion', 'a.solicitante', 'a.rut_solicitante', 'a.descripcion', 't.nombre', 's.nombre', 'u.nombre'],
     estados: null, orden: 'a.id_atencion DESC',
     // delegación y responsable salen de la sesión, no del formulario
     campos: [
       { col: 'solicitante', etiqueta: 'Solicitante', tipo: 'texto', req: true, min: 3, max: 150, patron: PERSONA, mensajePatron: 'El solicitante solo admite letras, espacios, punto, apóstrofo y guion.' },
+      // Obligatorio: identifica al vecino y evita que la misma consulta se registre muchas veces.
+      { col: 'rut_solicitante', etiqueta: 'RUT del solicitante', tipo: 'rut', req: true },
       { col: 'id_tipo', etiqueta: 'Tipo de Atención', tipo: 'entero', req: true },
       { col: 'id_sub_atencion', etiqueta: 'Sub Atención', tipo: 'entero', req: true },
       { col: 'descripcion', etiqueta: 'Descripción', tipo: 'texto', req: true, min: 5, max: 2000, patron: /^[^<>]+$/, mensajePatron: 'La descripción no puede contener los símbolos < o >.' }
     ],
     referencias: [],
-    exportar: [['identificador_atencion', 'Identificador'], ['fecha_registro', 'Fecha de registro'], ['solicitante', 'Solicitante'], ['tipo', 'Tipo de Atención'], ['sub_atencion', 'Sub Atención'], ['descripcion', 'Descripción'], ['delegacion_codigo', 'Delegación'], ['responsable', 'Responsable']]
+    exportar: [['identificador_atencion', 'Identificador'], ['fecha_registro', 'Fecha de registro'], ['solicitante', 'Solicitante'], ['rut_solicitante', 'RUT'], ['tipo', 'Tipo de Atención'], ['sub_atencion', 'Sub Atención'], ['descripcion', 'Descripción'], ['delegacion_codigo', 'Delegación'], ['responsable', 'Responsable']]
   },
   // ─── Matriz SGR ────────────────────────────────────────────────────────────
   'gestiones': {
@@ -156,10 +159,10 @@ const MODULOS_API = {
       JOIN usuarios u ON u.id_usuario = g.id_responsable
       LEFT JOIN usuarios vf ON vf.id_usuario = g.verificado_por`,
     select: `g.id_gestion AS id, g.codigo, g.codigo_area, g.codigo_foto, g.imagen_verificada, g.fecha_verificacion, vf.nombre AS verificador, g.fecha_gestion, g.actividad, g.detalle, g.id_item, i.nombre AS item,
-      g.contacto_nombre, g.contacto_telefono, g.usuario_es_delegado, g.es_coordinacion, g.ingreso_tubo,
+      g.contacto_nombre, g.contacto_telefono, g.contacto_rut, g.usuario_es_delegado, g.es_coordinacion, g.ingreso_tubo,
       g.puntua, g.motivo_no_puntua, g.unidades, g.id_delegacion, d.codigo AS delegacion_codigo,
       g.id_responsable, u.nombre AS responsable, g.created_at`,
-    busqueda: ['g.codigo', 'g.actividad', 'g.contacto_nombre', 'i.nombre', 'u.nombre'],
+    busqueda: ['g.codigo', 'g.actividad', 'g.contacto_nombre', 'g.contacto_rut', 'i.nombre', 'u.nombre'],
     estados: null, orden: 'g.fecha_gestion DESC, g.id_gestion DESC',
     // delegación y responsable salen de la sesión; "puntúa" lo decide el servidor con las reglas de la matriz
     campos: [
@@ -169,13 +172,15 @@ const MODULOS_API = {
       { col: 'id_item', etiqueta: 'Ítem de la matriz', tipo: 'entero', req: true },
       { col: 'contacto_nombre', etiqueta: 'Nombre del usuario', tipo: 'texto', max: 150, patron: TEXTO, mensajePatron: `El nombre del usuario ${MSG_TEXTO}` },
       { col: 'contacto_telefono', etiqueta: 'Teléfono del usuario', tipo: 'telefono' },
+      // Se exige en los ítems marcados "requiere contacto" (regla 2); ver reglas-modulos.js.
+      { col: 'contacto_rut', etiqueta: 'RUT del usuario', tipo: 'rut' },
       { col: 'usuario_es_delegado', etiqueta: 'El usuario es el delegado', tipo: 'bool', defecto: 0 },
       { col: 'es_coordinacion', etiqueta: 'Es una coordinación previa', tipo: 'bool', defecto: 0 },
       { col: 'ingreso_tubo', etiqueta: 'Ingresar al tubo', tipo: 'bool', defecto: 0 },
       { col: 'codigo_foto', etiqueta: 'Código de la foto / evidencia', tipo: 'texto', max: 60, patron: /^[A-Za-z0-9._ \-]+$/, mensajePatron: 'El código de la foto solo admite letras, números, punto, guion y espacio.' }
     ],
     referencias: [{ tabla: 'tubo', col: 'id_gestion', texto: 'gestiones del tubo' }],
-    exportar: [['codigo', 'Código'], ['codigo_area', 'Código matriz'], ['imagen_verificada', 'Imagen verificada'], ['fecha_gestion', 'Fecha'], ['actividad', 'Actividad'], ['item', 'Ítem'], ['contacto_nombre', 'Usuario'], ['contacto_telefono', 'Teléfono'],
+    exportar: [['codigo', 'Código'], ['codigo_area', 'Código matriz'], ['imagen_verificada', 'Imagen verificada'], ['fecha_gestion', 'Fecha'], ['actividad', 'Actividad'], ['item', 'Ítem'], ['contacto_nombre', 'Usuario'], ['contacto_rut', 'RUT'], ['contacto_telefono', 'Teléfono'],
       ['puntua', 'Puntúa'], ['motivo_no_puntua', 'Motivo'], ['responsable', 'Responsable'], ['delegacion_codigo', 'Delegación']]
   },
 
@@ -321,6 +326,30 @@ const MODULOS_API = {
     referencias: [{ tabla: 'tubo', col: 'id_organizacion', texto: 'gestiones del tubo' }],
     exportar: [['nombre', 'Organización'], ['domicilio', 'Domicilio'], ['territorio', 'Territorio'], ['socios_activos', 'Socios activos'], ['fecha_constitucion', 'Constitución'], ['nro_registro_pj', 'Nº registro PJ'], ['estado', 'Estado']]
   },
+  // Integrantes de la directiva de cada organización: presidente, secretario, tesorero, etc.
+  'directiva': {
+    tabla: 'organizacion_directiva', pk: 'id_directiva', alias: 'dir', etiqueta: 'Directiva de organizaciones',
+    from: `organizacion_directiva dir
+      JOIN organizaciones o ON o.id_organizacion = dir.id_organizacion`,
+    select: `dir.id_directiva AS id, dir.id_organizacion, o.nombre AS organizacion, o.territorio,
+      dir.cargo, dir.nombre, dir.rut, dir.telefono, dir.correo,
+      dir.fecha_inicio, dir.fecha_termino, dir.estado, dir.created_at`,
+    busqueda: ['dir.nombre', 'dir.cargo', 'dir.rut', 'o.nombre', 'o.territorio'],
+    estados: ACTIVO, orden: 'o.nombre ASC, dir.cargo ASC, dir.nombre ASC',
+    campos: [
+      { col: 'id_organizacion', etiqueta: 'Organización', tipo: 'entero', req: true, fk: { tabla: 'organizaciones', pk: 'id_organizacion', activo: true, texto: 'La organización' } },
+      { col: 'cargo', etiqueta: 'Cargo', tipo: 'enum', opciones: CARGOS_DIRECTIVA, req: true, defecto: 'Presidente' },
+      { col: 'nombre', etiqueta: 'Nombre completo', tipo: 'texto', req: true, min: 3, max: 150, patron: PERSONA, mensajePatron: 'El nombre solo admite letras, espacios, punto, apóstrofo y guion.' },
+      { col: 'rut', etiqueta: 'RUT', tipo: 'rut' },
+      { col: 'telefono', etiqueta: 'Teléfono', tipo: 'telefono' },
+      { col: 'correo', etiqueta: 'Correo', tipo: 'email', max: 150 },
+      { col: 'fecha_inicio', etiqueta: 'Inicio del período', tipo: 'fecha' },
+      { col: 'fecha_termino', etiqueta: 'Término del período', tipo: 'fecha' },
+      estado(ACTIVO, 'Activo')
+    ],
+    referencias: [],
+    exportar: [['organizacion', 'Organización'], ['territorio', 'Territorio'], ['cargo', 'Cargo'], ['nombre', 'Nombre'], ['rut', 'RUT'], ['telefono', 'Teléfono'], ['correo', 'Correo'], ['fecha_inicio', 'Inicio'], ['fecha_termino', 'Término'], ['estado', 'Estado']]
+  },
 
   'periodos': {
     tabla: 'periodos', pk: 'id_periodo', alias: 'p', etiqueta: 'Períodos',
@@ -349,4 +378,4 @@ const MODULOS_API = {
   }
 };
 
-module.exports = { MODULOS_API, ESTADOS_CARTA, ESTADOS_TUBO, TRANSICIONES_TUBO, TIPOS_AUSENCIA, CALCULOS };
+module.exports = { MODULOS_API, ESTADOS_CARTA, ESTADOS_TUBO, TRANSICIONES_TUBO, TIPOS_AUSENCIA, CALCULOS, CARGOS_DIRECTIVA };

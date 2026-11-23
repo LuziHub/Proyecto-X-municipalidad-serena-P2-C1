@@ -38,7 +38,7 @@ async function conMatriz() {
 
 const ges = (c, extra = {}) => ({
   fecha_gestion: c.hoy, actividad: 'Atención de vecino en mesón', id_item: c.item('ATN-USU'),
-  contacto_nombre: 'Vecino de Ejemplo', contacto_telefono: '+56912345678', ...extra
+  contacto_nombre: 'Vecino de Ejemplo', contacto_telefono: '+56912345678', contacto_rut: '12345678-5', ...extra
 });
 
 test('preparar-matriz: carga período, ítems, cargos y metas; es idempotente', async () => {

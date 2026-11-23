@@ -78,7 +78,7 @@ const reglas = {
     );
     const ev = evaluarPuntaje({
       usuarioEsDelegado: !!Number(dato('usuario_es_delegado')), esCoordinacion: !!Number(dato('es_coordinacion')),
-      contactoNombre: dato('contacto_nombre'), contactoTelefono: dato('contacto_telefono'),
+      contactoNombre: dato('contacto_nombre'), contactoTelefono: dato('contacto_telefono'), contactoRut: dato('contacto_rut'),
       requiereContacto: !!Number(m[0].requiere_contacto), nombresDelegados: dels.map(d => d.nombre)
     });
 
@@ -126,6 +126,14 @@ const reglas = {
   // ── Tubo de trabajo ─────────────────────────────────────────────────────────
   async tubo({ req, valores, actual, esNuevo }) {
     const auth = req.auth;
+    // No se agenda hacia atrás: una fecha de compromiso que ya pasó no sirve como compromiso.
+    // Al editar solo se revisa si la fecha cambió, para no bloquear gestiones antiguas que siguen abiertas.
+    if (valores.fecha_compromiso !== undefined && valores.fecha_compromiso !== null && valores.fecha_compromiso !== '') {
+      const cambio = esNuevo || !actual || String(actual.fecha_compromiso || '').slice(0, 10) !== valores.fecha_compromiso;
+      if (cambio && valores.fecha_compromiso < hoyChile()) {
+        return { error: error(422, 'La fecha de compromiso no puede ser anterior a hoy: no se puede agendar en el pasado.') };
+      }
+    }
     // Si el solicitante viene del catálogo y no se indicó territorio, se toma el de la organización.
     const territorio = {};
     if (valores.id_organizacion && !valores.territorio) {

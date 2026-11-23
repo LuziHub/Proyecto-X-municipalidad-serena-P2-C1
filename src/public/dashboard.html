@@ -21,6 +21,14 @@
           <strong id="del-nombre">—</strong>
           <select id="del-selector" class="hidden text-slate-800 rounded px-1 py-0.5 text-xs" aria-label="Cambiar de delegación"></select>
         </div>
+        <div id="insignia-periodo" class="hidden items-center gap-2 bg-white/15 border border-white/30 rounded-lg px-3 py-1.5 text-sm" title="Período de la matriz en el que estás registrando">
+          <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+          <span class="sr-only">Período vigente:</span>
+          <div class="leading-tight">
+            <strong id="per-nombre">—</strong>
+            <div class="text-[11px] text-red-100" id="per-avance"></div>
+          </div>
+        </div>
         <div class="text-right leading-tight text-xs">
           <div class="font-bold" id="u-nombre"></div>
           <div class="text-red-100" id="u-rol"></div>
@@ -43,9 +51,10 @@
 
   // ── Definición de pantallas (qué columnas y campos tiene cada módulo) ──────
   const ESTADOS_ACTIVO = ['Activo', 'Inactivo'], ESTADOS_ACTIVA = ['Activa', 'Inactiva'];
+  const CARGOS_DIRECTIVA = ['Presidente', 'Vicepresidente', 'Secretario', 'Tesorero', 'Director', 'Delegado', 'Otro'];
   const MODULOS = {
     'atenciones': { etiqueta: 'Atenciones', icono: 'fa-clipboard-list', singular: 'atención',
-      columnas: [['identificador_atencion', 'Identificador'], ['fecha_registro', 'Fecha', 'fecha'], ['solicitante', 'Solicitante'], ['tipo', 'Tipo'], ['sub_atencion', 'Sub atención'], ['delegacion_codigo', 'Delegación'], ['responsable', 'Responsable']],
+      columnas: [['identificador_atencion', 'Identificador'], ['fecha_registro', 'Fecha', 'fecha'], ['solicitante', 'Solicitante'], ['rut_solicitante', 'RUT'], ['tipo', 'Tipo'], ['sub_atencion', 'Sub atención'], ['delegacion_codigo', 'Delegación'], ['responsable', 'Responsable']],
       campos: [] },
     'delegaciones': { etiqueta: 'Delegaciones', icono: 'fa-building-columns', singular: 'delegación', estados: ESTADOS_ACTIVA,
       columnas: [['codigo', 'Código'], ['nombre', 'Nombre'], ['direccion', 'Dirección'], ['comuna', 'Comuna'], ['estado', 'Estado', 'estado']],
@@ -76,7 +85,8 @@
         { k: 'id_item', l: 'Ítem de la matriz', t: 'sel', lookup: 'items-mios', req: 1 },
         { k: 'actividad', l: 'Actividad / solicitud', t: 'area', max: 255, req: 1 },
         { k: 'detalle', l: 'Detalle (opcional)', t: 'area', max: 2000 },
-        { k: 'contacto_nombre', l: 'Nombre del usuario atendido', max: 150, nota: 'En los ítems de atención a usuarios, sin nombre y teléfono la gestión se guarda pero no puntúa.' },
+        { k: 'contacto_nombre', l: 'Nombre del usuario atendido', max: 150, nota: 'En los ítems de atención a usuarios, sin nombre, RUT y teléfono la gestión se guarda pero no puntúa.' },
+        { k: 'contacto_rut', l: 'RUT del usuario atendido', max: 12, ph: '12345678-5' },
         { k: 'contacto_telefono', l: 'Teléfono del usuario', tipo: 'tel', max: 20, ph: '+56912345678' },
         { k: 'usuario_es_delegado', l: 'El usuario atendido es el delegado (no puntúa)', t: 'chk' },
         { k: 'es_coordinacion', l: 'Es una coordinación previa: correos, invitaciones, gestiones internas (no puntúa)', t: 'chk' },
@@ -91,7 +101,7 @@
         { k: 'territorio', l: 'Territorio', max: 60 },
         { k: 'ambito', l: 'Interno o externo', t: 'sel', op: ['INT', 'EXT'], def: 'INT' },
         { k: 'area_apoyo', l: 'Área o persona de apoyo', max: 150 },
-        { k: 'fecha_compromiso', l: 'Fecha de compromiso', t: 'fecha' },
+        { k: 'fecha_compromiso', l: 'Fecha de compromiso', t: 'fecha', desdeHoy: 1, nota: 'No se puede agendar en una fecha que ya pasó.' },
         { k: 'avance', l: 'Avance / observaciones', t: 'area', max: 2000 }] },
     'valoraciones': { etiqueta: 'Felicitaciones y reclamos', icono: 'fa-star-half-stroke', singular: 'felicitación o reclamo',
       columnas: [['fecha', 'Fecha', 'dia'], ['tipo', 'Tipo'], ['funcionario', 'Funcionario'], ['medio', 'Medio'], ['respaldo', 'Respaldo']],
@@ -159,11 +169,23 @@
         { k: 'nro_registro_pj', l: 'Nº de registro de personalidad jurídica', max: 20 },
         { k: 'fecha_inscripcion', l: 'Fecha de inscripción en el registro', t: 'fecha' },
         { k: 'reg_dir', l: 'Nº de registro de directiva', max: 20 },
+        { k: 'estado', l: 'Estado', t: 'sel', op: ESTADOS_ACTIVO, def: 'Activo' }] },
+    'directiva': { etiqueta: 'Directiva de organizaciones', icono: 'fa-user-tie', singular: 'integrante de la directiva', estados: ESTADOS_ACTIVO,
+      columnas: [['organizacion', 'Organización'], ['cargo', 'Cargo'], ['nombre', 'Nombre'], ['rut', 'RUT'], ['telefono', 'Teléfono'], ['estado', 'Estado', 'estado']],
+      campos: [
+        { k: 'id_organizacion', l: 'Organización', t: 'org', req: 1, nota: 'Escribe 2 letras para buscar la junta de vecinos, club u otra organización.' },
+        { k: 'cargo', l: 'Cargo', t: 'sel', op: CARGOS_DIRECTIVA, def: 'Presidente', req: 1 },
+        { k: 'nombre', l: 'Nombre completo', max: 150, req: 1 },
+        { k: 'rut', l: 'RUT', max: 12, ph: '12345678-5' },
+        { k: 'telefono', l: 'Teléfono', tipo: 'tel', max: 20, ph: '+56912345678' },
+        { k: 'correo', l: 'Correo', max: 150, tipo: 'email' },
+        { k: 'fecha_inicio', l: 'Inicio del período', t: 'fecha' },
+        { k: 'fecha_termino', l: 'Término del período', t: 'fecha' },
         { k: 'estado', l: 'Estado', t: 'sel', op: ESTADOS_ACTIVO, def: 'Activo' }] }
   };
   const ORDEN = ['atenciones', 'delegaciones', 'roles', 'usuarios', 'items-metas', 'tipos-atencion', 'sub-atenciones'];
   // Matriz SGR: módulos con pantalla propia (PANTALLAS) y listados (MODULOS).
-  const ORDEN_MATRIZ = ['semaforo', 'gestiones', 'tubo', 'cartas', 'equipo', 'valoraciones', 'ausencias', 'organizaciones', 'metas-cargo', 'periodos'];
+  const ORDEN_MATRIZ = ['semaforo', 'gestiones', 'tubo', 'cartas', 'equipo', 'valoraciones', 'ausencias', 'organizaciones', 'directiva', 'metas-cargo', 'periodos'];
   const PANTALLAS = {
     'semaforo': { etiqueta: 'Mi puntaje y semáforo', icono: 'fa-traffic-light', abrir: () => pantallaSemaforo() },
     'tubo': { etiqueta: 'Tubo de trabajo', icono: 'fa-diagram-project', abrir: () => pantallaTubo() },
@@ -174,14 +196,14 @@
 
   // Campos que muestra la vista de consulta ("Ver") de cada módulo.
   const VER = {
-    'atenciones': [['identificador_atencion', 'Identificador'], ['fecha_registro', 'Fecha y hora de registro', 'fecha'], ['solicitante', 'Solicitante'], ['tipo', 'Tipo de atención'], ['sub_atencion', 'Sub atención'], ['descripcion', 'Descripción'], ['delegacion', 'Delegación'], ['responsable', 'Responsable']],
+    'atenciones': [['identificador_atencion', 'Identificador'], ['fecha_registro', 'Fecha y hora de registro', 'fecha'], ['solicitante', 'Solicitante'], ['rut_solicitante', 'RUT'], ['tipo', 'Tipo de atención'], ['sub_atencion', 'Sub atención'], ['descripcion', 'Descripción'], ['delegacion', 'Delegación'], ['responsable', 'Responsable']],
     'delegaciones': [['codigo', 'Código'], ['nombre', 'Nombre'], ['direccion', 'Dirección'], ['comuna', 'Comuna'], ['estado', 'Estado'], ['created_at', 'Creada', 'fecha']],
     'roles': [['codigo', 'Código'], ['nombre', 'Nombre'], ['descripcion', 'Descripción'], ['alcance', 'Alcance'], ['estado', 'Estado'], ['permisos', 'Permisos', 'permisos']],
     'usuarios': [['nombre', 'Nombre'], ['correo', 'Correo'], ['rut', 'RUT'], ['rol', 'Rol'], ['delegacion', 'Delegación principal'], ['delegaciones', 'Delegaciones autorizadas', 'delegaciones'], ['estado', 'Estado'], ['ultimo_ingreso', 'Último ingreso', 'fecha']],
     'items-metas': [['codigo', 'Código'], ['nombre', 'Nombre'], ['descripcion', 'Descripción'], ['estado', 'Estado']],
     'tipos-atencion': [['codigo', 'Código'], ['nombre', 'Nombre'], ['descripcion', 'Descripción'], ['estado', 'Estado']],
     'sub-atenciones': [['codigo', 'Código'], ['nombre', 'Nombre'], ['tipo', 'Tipo de Atención'], ['estado', 'Estado']],
-    'gestiones': [['codigo', 'Código'], ['codigo_area', 'Código matriz'], ['codigo_foto', 'Código de la foto'], ['imagen_verificada', 'Imagen verificada', 'si'], ['verificador', 'Verificada por'], ['fecha_verificacion', 'Fecha de verificación', 'dia'], ['fecha_gestion', 'Fecha', 'dia'], ['item', 'Ítem'], ['actividad', 'Actividad'], ['detalle', 'Detalle'], ['contacto_nombre', 'Usuario atendido'], ['contacto_telefono', 'Teléfono'],
+    'gestiones': [['codigo', 'Código'], ['codigo_area', 'Código matriz'], ['codigo_foto', 'Código de la foto'], ['imagen_verificada', 'Imagen verificada', 'si'], ['verificador', 'Verificada por'], ['fecha_verificacion', 'Fecha de verificación', 'dia'], ['fecha_gestion', 'Fecha', 'dia'], ['item', 'Ítem'], ['actividad', 'Actividad'], ['detalle', 'Detalle'], ['contacto_nombre', 'Usuario atendido'], ['contacto_rut', 'RUT'], ['contacto_telefono', 'Teléfono'],
       ['puntua', 'Puntúa', 'si'], ['motivo_no_puntua', 'Motivo si no puntúa'], ['usuario_es_delegado', 'Usuario es el delegado', 'si'], ['es_coordinacion', 'Coordinación previa', 'si'], ['ingreso_tubo', 'Ingresada al tubo', 'si'], ['responsable', 'Responsable'], ['delegacion_codigo', 'Delegación']],
     'tubo': [['codigo', 'Código'], ['codigo_gestion', 'Gestión'], ['titulo', 'Actividad'], ['solicitante', 'Solicitante'], ['organizacion', 'Organización del catálogo'], ['territorio', 'Territorio'], ['ambito', 'Interno / externo'], ['area_apoyo', 'Apoyo'], ['estado', 'Estado'],
       ['fecha_solicitud', 'Solicitud', 'dia'], ['fecha_compromiso', 'Compromiso', 'dia'], ['fecha_realizado', 'Realizada', 'dia'], ['responsable', 'Responsable'], ['avance', 'Avance']],
@@ -191,6 +213,7 @@
     'cartas': [['codigo', 'Código'], ['fecha', 'Fecha', 'dia'], ['numero', 'Nº de ingreso'], ['para', 'Para'], ['remite', 'Remite'], ['fono', 'Teléfono'], ['tema', 'Tema'], ['fecha_actividad', 'Fecha de la actividad', 'dia'],
       ['encargado', 'Encargado de seguimiento'], ['estado', 'Estado'], ['pronunciamiento', 'Pronunciamiento'], ['derivada_a', 'Derivada a'], ['observacion', 'Observación'], ['responsable', 'Registrada por']],
     'organizaciones': [['nombre', 'Organización'], ['domicilio', 'Domicilio legal'], ['territorio', 'Territorio'], ['socios_activos', 'Socios activos'], ['fecha_constitucion', 'Constitución', 'dia'], ['nro_registro_pj', 'Nº registro PJ'], ['fecha_inscripcion', 'Inscripción', 'dia'], ['reg_dir', 'Registro de directiva'], ['estado', 'Estado']],
+    'directiva': [['organizacion', 'Organización'], ['territorio', 'Territorio'], ['cargo', 'Cargo'], ['nombre', 'Nombre'], ['rut', 'RUT'], ['telefono', 'Teléfono'], ['correo', 'Correo'], ['fecha_inicio', 'Inicio del período', 'dia'], ['fecha_termino', 'Término del período', 'dia'], ['estado', 'Estado']],
     'periodos': [['nombre', 'Período'], ['fecha_inicio', 'Inicio', 'dia'], ['fecha_fin', 'Término', 'dia'], ['tope_item', 'Tope por ítem', 'pct'], ['tope_total', 'Tope total', 'pct'], ['minimo_cumplimiento', 'Cumplimiento mínimo', 'pct'], ['exigir_verificacion', 'Exige imagen verificada', 'si'],
       ['max_gestiones_dia', 'Máx. gestiones por día'], ['cierre_dia_semana', 'Día de cierre (1 = lunes)'], ['estado', 'Estado']]
   };
@@ -224,6 +247,28 @@
       sel.classList.remove('hidden'); $('del-nombre').classList.add('hidden');
       sel.innerHTML = usuario.delegaciones.map(d => `<option value="${d.id}" ${act && act.id === d.id ? 'selected' : ''}>${esc(d.codigo ? d.codigo + ' · ' : '')}${esc(d.nombre)}</option>`).join('');
     } else { sel.classList.add('hidden'); $('del-nombre').classList.remove('hidden'); }
+  }
+
+  // Período vigente de la matriz: en qué trimestre se está registrando y cuánto lleva corrido.
+  // Si no hay período activo se avisa, porque sin él no se pueden registrar gestiones.
+  let periodoVigente = null;
+  async function pintarPeriodo() {
+    const caja = $('insignia-periodo');
+    const r = await api('/periodo-vigente');
+    if (!r.ok) { caja.classList.add('hidden'); return; }
+    periodoVigente = r.data.data;
+    caja.classList.remove('hidden');
+    caja.classList.add('flex');
+    if (!periodoVigente) {
+      $('per-nombre').textContent = 'Sin período abierto';
+      $('per-avance').textContent = 'No se pueden registrar gestiones';
+      caja.title = 'Hoy no cae dentro de ningún período activo de la matriz.';
+      return;
+    }
+    const p = periodoVigente;
+    $('per-nombre').textContent = p.nombre;
+    $('per-avance').textContent = `Día ${p.transcurridos} de ${p.dias} · ${pct(p.objetivo)} del trimestre`;
+    caja.title = `Del ${dia(p.fecha_inicio)} al ${dia(p.fecha_fin)}. Hoy se espera un avance de ${pct(p.objetivo)}.`;
   }
   $('del-selector').addEventListener('change', async e => {
     const nueva = Number(e.target.value);
@@ -465,8 +510,11 @@
       if (c.t === 'org') {
         html += `<div>${lab}<input id="org_buscar" type="search" class="campo" list="org_lista" autocomplete="off" maxlength="100" value="${esc(datos.organizacion || '')}" placeholder="Buscar organización..."><datalist id="org_lista"></datalist><input type="hidden" id="${idc}" value="${esc(datos[c.k] || '')}">${nota}<p class="error-campo" id="e_${c.k}"></p></div>`;
       } else if (c.t === 'fecha') {
-        const lim = vent && c.k === 'fecha_gestion' && !id ? ` min="${esc(vent.ventana.desde)}" max="${esc(vent.ventana.hasta)}"` : '';
-        html += `<div>${lab}<input id="${idc}" type="date" class="campo" value="${esc(String(v).slice(0, 10))}"${lim}>${vent && c.k === 'fecha_gestion' ? `<p class="text-xs text-slate-500 mt-1">Puedes ingresar desde el ${esc(dia(vent.ventana.desde))} (las semanas se cierran el ${['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][vent.periodo.cierre_dia_semana]} siguiente). Máximo ${vent.periodo.max_gestiones_dia} gestiones por día.</p>` : ''}<p class="error-campo" id="e_${c.k}"></p></div>`;
+        // desdeHoy: campos que agendan a futuro (fecha de compromiso); el servidor aplica la misma regla.
+        const lim = vent && c.k === 'fecha_gestion' && !id
+          ? ` min="${esc(vent.ventana.desde)}" max="${esc(vent.ventana.hasta)}"`
+          : (c.desdeHoy ? ` min="${esc(hoyLocal())}"` : '');
+        html += `<div>${lab}<input id="${idc}" type="date" class="campo" value="${esc(String(v).slice(0, 10))}"${lim}>${vent && c.k === 'fecha_gestion' ? `<p class="text-xs text-slate-500 mt-1">Puedes ingresar desde el ${esc(dia(vent.ventana.desde))} (las semanas se cierran el ${['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][vent.periodo.cierre_dia_semana]} siguiente). Máximo ${vent.periodo.max_gestiones_dia} gestiones por día.</p>` : nota}<p class="error-campo" id="e_${c.k}"></p></div>`;
       } else if (c.t === 'num') {
         html += `<div>${lab}<input id="${idc}" type="number" step="${c.paso || '1'}" class="campo" value="${esc(v)}"><p class="error-campo" id="e_${c.k}"></p></div>`;
       } else if (c.t === 'chk') {
@@ -498,7 +546,13 @@
         for (const c of m.campos) {
           if (c.t === 'multi') { body.delegaciones = [...document.querySelectorAll('.chk-del:checked')].map(i => Number(i.value)); continue; }
           if (c.t === 'permisos') { body.permisos = leerPermisos($('swal-form')); continue; }
-          if (c.t === 'org') { const ido = $('f_' + c.k).value; if (ido) body[c.k] = Number(ido); else if (id) body[c.k] = null; continue; }
+          if (c.t === 'org') {
+            const ido = $('f_' + c.k).value;
+            if (ido) body[c.k] = Number(ido);
+            else if (c.req) errores[c.k] = 'Busca y selecciona una organización del catálogo.';
+            else if (id) body[c.k] = null;
+            continue;
+          }
           const el = $('f_' + c.k);
           if (c.t === 'chk') { body[c.k] = el.checked ? 1 : 0; continue; }
           let val = el.value.trim();
@@ -678,8 +732,91 @@
   // ── Matriz SGR: tubo de trabajo (tablero) ───────────────────────────────────
   let soloMias = false;
   const SIGUIENTE_TXT = { 'Pendiente': 'A pendiente', 'En proceso': 'A en proceso', 'Realizado': 'Marcar realizada' };
+  const ESTADOS_TUBO = ['Ingresado', 'Pendiente', 'En proceso', 'Realizado'];
+  // El estado solo avanza; el servidor aplica la misma regla (src/config/modulos.js).
+  const SIGUIENTE_TUBO = { 'Ingresado': 'Pendiente', 'Pendiente': 'En proceso', 'En proceso': 'Realizado' };
+  // Vista elegida por el usuario. Si el navegador bloquea el almacenamiento, se usa "tablero".
+  let vistaTubo = 'tablero';
+  try { if (localStorage.getItem('sgr_vista_tubo') === 'grilla') vistaTubo = 'grilla'; } catch (e) { /* sin almacenamiento */ }
+  function cambiarVistaTubo(v) {
+    if (vistaTubo === v) return;
+    vistaTubo = v;
+    try { localStorage.setItem('sgr_vista_tubo', v); } catch (e) { /* sin almacenamiento */ }
+    pantallaTubo();
+  }
+
+  // Listado en grilla: las mismas gestiones del tablero, en filas, para leerlas y compararlas.
+  function grillaTubo(col) {
+    const filas = ESTADOS_TUBO.flatMap(e => col[e]);
+    if (!filas.length) return '<p class="bg-white rounded-xl border p-4 text-slate-500">No hay gestiones en el tubo.</p>';
+    const pastilla = e => `<span class="pastilla ${e === 'Realizado' ? 'p-ok' : (e === 'Ingresado' ? 'p-off' : '')}">${esc(e)}</span>`;
+    return `<div class="overflow-x-auto bg-white rounded-xl border border-slate-200">
+      <table class="w-full text-sm"><thead class="bg-slate-100 text-left">
+        <tr><th class="p-2">Código</th><th class="p-2">Estado</th><th class="p-2">Actividad</th><th class="p-2">Solicitante</th><th class="p-2">Territorio</th><th class="p-2">Responsable</th><th class="p-2">Compromiso</th><th class="p-2"></th></tr>
+      </thead><tbody>${filas.map(t => `<tr class="border-t border-slate-200">
+        <td class="p-2 font-semibold">${esc(t.codigo)}</td>
+        <td class="p-2">${pastilla(t.estado)}</td>
+        <td class="p-2">${esc(t.titulo)}</td>
+        <td class="p-2">${esc(t.solicitante)}</td>
+        <td class="p-2">${esc(t.territorio || '—')}</td>
+        <td class="p-2">${esc(t.responsable)}</td>
+        <td class="p-2">${esc(t.fecha_compromiso ? dia(t.fecha_compromiso) : '—')}</td>
+        <td class="p-2"><div class="flex flex-wrap gap-1 justify-end">
+          ${t.puedeAvanzar ? `<button class="btn btn-primario !py-1 !text-xs" data-avanzar="${t.id}" data-sig="${esc(t.siguiente)}">${esc(SIGUIENTE_TXT[t.siguiente])}</button>` : ''}
+          ${puede('tubo', 'editar') && t.estado !== 'Realizado' ? `<button class="btn btn-sec !py-1 !text-xs" data-editar-tubo="${t.id}"><i class="fa-solid fa-pen"></i> Editar</button>` : ''}
+          <button class="btn btn-sec !py-1 !text-xs" data-ver-tubo="${t.id}"><i class="fa-regular fa-eye"></i> Ver</button>
+        </div></td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  // Cambia el estado de una gestión del tubo. Lo usan el botón y el arrastrar y soltar.
+  async function avanzarTubo(id, estado) {
+    const x = await api(`/tubo/${id}/estado`, { method: 'PUT', body: { estado } });
+    if (x.ok) { toast('success', x.data.message); pantallaTubo(); return true; }
+    aviso('error', 'No se pudo cambiar el estado', x.data.message);
+    return false;
+  }
+
+  // Arrastrar y soltar entre columnas. Solo se aceptan saltos hacia adelante de un paso:
+  // el servidor valida lo mismo, esto solo evita el viaje y da la explicación al instante.
+  function activarArrastre(cont) {
+    let arrastrando = null;
+    cont.querySelectorAll('[data-arrastrar]').forEach(t => {
+      t.addEventListener('dragstart', e => {
+        arrastrando = { id: t.dataset.arrastrar, estado: t.dataset.estado };
+        t.classList.add('arrastrando');
+        if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.dataset.arrastrar); }
+      });
+      t.addEventListener('dragend', () => { t.classList.remove('arrastrando'); arrastrando = null; cont.querySelectorAll('.columna').forEach(c => c.classList.remove('sobre')); });
+    });
+    cont.querySelectorAll('.columna').forEach(c => {
+      const destino = c.dataset.col;
+      c.addEventListener('dragover', e => {
+        if (!arrastrando || SIGUIENTE_TUBO[arrastrando.estado] !== destino) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        c.classList.add('sobre');
+      });
+      c.addEventListener('dragleave', () => c.classList.remove('sobre'));
+      c.addEventListener('drop', async e => {
+        e.preventDefault();
+        c.classList.remove('sobre');
+        if (!arrastrando) return;
+        const origen = arrastrando.estado, id = arrastrando.id;
+        arrastrando = null;
+        if (origen === destino) return;
+        if (SIGUIENTE_TUBO[origen] !== destino) {
+          aviso('warning', 'No se puede mover ahí', `Una gestión en «${origen}» solo puede pasar a «${SIGUIENTE_TUBO[origen] || 'ningún estado: ya está realizada'}». El estado nunca retrocede.`);
+          return;
+        }
+        await avanzarTubo(id, destino);
+      });
+    });
+  }
   function tarjetaTubo(t) {
-    return `<article class="tarjeta ${t.estado === 'Realizado' ? 'hecha' : ''}">
+    // Solo se puede arrastrar lo que el usuario podría avanzar con el botón: el servidor
+    // aplica la misma regla, así que arrastrar nunca otorga un permiso que no se tiene.
+    const arrastrable = t.puedeAvanzar ? ` draggable="true" data-arrastrar="${t.id}" data-estado="${esc(t.estado)}"` : '';
+    return `<article class="tarjeta ${t.estado === 'Realizado' ? 'hecha' : ''}${t.puedeAvanzar ? ' movible' : ''}"${arrastrable}>
       <div class="flex justify-between gap-2"><span class="cod">${esc(t.codigo)}</span><span class="pastilla ${t.ambito === 'EXT' ? 'p-off' : 'p-ok'}">${t.ambito === 'EXT' ? 'Externo' : 'Interno'}</span></div>
       <p class="titulo font-semibold mt-1">${esc(t.titulo)}</p>
       <p class="meta mt-1">${t.codigo_gestion ? `Gestión ${esc(t.codigo_gestion)} · ` : ''}Solicita: ${esc(t.solicitante)}${t.territorio ? ` (${esc(t.territorio)})` : ''}</p>
@@ -706,13 +843,23 @@
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="solo-mias" ${soloMias ? 'checked' : ''}> Solo mis gestiones</label>
         ${puede('tubo', 'exportar') ? '<button id="exp-tubo" class="btn btn-sec"><i class="fa-solid fa-file-excel text-green-700"></i> Exportar a Excel</button>' : ''}
         ${puede('tubo', 'crear') ? '<button id="nuevo-tubo" class="btn btn-primario"><i class="fa-solid fa-plus"></i> Nueva gestión</button>' : ''}</div>
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <div class="grupo-vista" role="group" aria-label="Forma de ver el tubo">
+          <button id="v-tablero" class="btn btn-sec !py-1 !text-xs ${vistaTubo === 'tablero' ? 'activa' : ''}" aria-pressed="${vistaTubo === 'tablero'}"><i class="fa-solid fa-table-columns"></i> Tablero</button>
+          <button id="v-grilla" class="btn btn-sec !py-1 !text-xs ${vistaTubo === 'grilla' ? 'activa' : ''}" aria-pressed="${vistaTubo === 'grilla'}"><i class="fa-solid fa-table-list"></i> Grilla</button>
+        </div>
+        ${vistaTubo === 'tablero' ? '<p class="text-xs text-slate-500"><i class="fa-solid fa-hand-pointer"></i> Arrastra una tarjeta a la columna siguiente para avanzarla. El estado solo avanza.</p>' : ''}
+      </div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         ${kpi(k.total, 'Gestiones en tubo', '#475569', `${k.ingresadas} recién ingresada(s)`)}
         ${kpi(k.realizadas, 'Realizadas', '#16a34a', `${String(k.tasaResolucion).replace('.', ',')} % de resolución`)}
         ${kpi(k.enProceso, 'En proceso', '#2563eb', 'trabajo activo')}
         ${kpi(k.pendientes, 'Pendientes', '#f59e0b', 'requieren atención')}
       </div>
-      <div class="tablero" id="tablero-tubo">${['Ingresado', 'Pendiente', 'En proceso', 'Realizado'].map(e => `<section class="columna" aria-label="${e}"><h2><span>${e}</span><span>${col[e].length}</span></h2>${col[e].length ? col[e].map(tarjetaTubo).join('') : '<p class="text-xs text-slate-500">Sin gestiones.</p>'}</section>`).join('')}</div>`;
+      ${vistaTubo === 'grilla' ? grillaTubo(col) : `<div class="tablero" id="tablero-tubo">${ESTADOS_TUBO.map(e => `<section class="columna" data-col="${e}" aria-label="${e}"><h2><span>${e}</span><span>${col[e].length}</span></h2>${col[e].length ? col[e].map(tarjetaTubo).join('') : '<p class="text-xs text-slate-500">Sin gestiones.</p>'}</section>`).join('')}</div>`}`;
+    $('v-tablero').addEventListener('click', () => cambiarVistaTubo('tablero'));
+    $('v-grilla').addEventListener('click', () => cambiarVistaTubo('grilla'));
+    if (vistaTubo === 'tablero') activarArrastre(cont);
     $('solo-mias').addEventListener('change', e => { soloMias = e.target.checked; pantallaTubo(); });
     if ($('nuevo-tubo')) $('nuevo-tubo').addEventListener('click', () => formulario(null));
     if ($('exp-tubo')) $('exp-tubo').addEventListener('click', () => descargar('/tubo/export', `tubo_${hoyLocal()}.xlsx`, $('exp-tubo')));
@@ -720,8 +867,7 @@
     cont.querySelectorAll('[data-ver-tubo]').forEach(b => b.addEventListener('click', () => detalle(b.dataset.verTubo)));
     cont.querySelectorAll('[data-avanzar]').forEach(b => b.addEventListener('click', async () => {
       b.disabled = true;
-      const x = await api(`/tubo/${b.dataset.avanzar}/estado`, { method: 'PUT', body: { estado: b.dataset.sig } });
-      if (x.ok) { toast('success', x.data.message); pantallaTubo(); } else { aviso('error', 'No se pudo cambiar el estado', x.data.message); b.disabled = false; }
+      if (!await avanzarTubo(b.dataset.avanzar, b.dataset.sig)) b.disabled = false;
     }));
   }
 
@@ -779,7 +925,8 @@
     cont.innerHTML = `
       <h1 class="text-xl font-bold mb-4"><i class="fa-solid fa-pen-to-square text-red-700" aria-hidden="true"></i> Ingreso de atención</h1>
       <form id="f-atencion" novalidate class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
-        <div class="md:col-span-2"><label for="a_solicitante" class="etiqueta">Vecino o solicitante *</label><input id="a_solicitante" class="campo" maxlength="150" autocomplete="off" placeholder="Nombre completo del solicitante"><p class="error-campo" id="ea_solicitante"></p></div>
+        <div><label for="a_solicitante" class="etiqueta">Vecino o solicitante *</label><input id="a_solicitante" class="campo" maxlength="150" autocomplete="off" placeholder="Nombre completo del solicitante"><p class="error-campo" id="ea_solicitante"></p></div>
+        <div><label for="a_rut" class="etiqueta">RUT del solicitante *</label><input id="a_rut" class="campo" maxlength="12" autocomplete="off" placeholder="12345678-5"><p class="text-xs text-slate-500 mt-1">Identifica al vecino y evita registrar la misma consulta varias veces.</p><p class="error-campo" id="ea_rut"></p></div>
         <div><label for="a_tipo" class="etiqueta">Tipo de atención *</label><select id="a_tipo" class="campo"><option value="">Seleccione...</option>${tipos.map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}</select><p class="error-campo" id="ea_tipo"></p></div>
         <div><label for="a_sub" class="etiqueta">Sub atención *</label><select id="a_sub" class="campo" disabled><option value="">Primero elija un tipo</option></select><p class="error-campo" id="ea_sub"></p></div>
         <div class="md:col-span-2"><label for="a_desc" class="etiqueta">Descripción *</label><textarea id="a_desc" class="campo" rows="4" maxlength="2000"></textarea><p class="error-campo" id="ea_desc"></p></div>
@@ -817,19 +964,22 @@
     f.addEventListener('submit', async e => {
       e.preventDefault();
       if (enviando) return;
-      const v = { solicitante: $('a_solicitante').value.trim(), tipo: $('a_tipo').value, sub: $('a_sub').value, desc: $('a_desc').value.trim() };
+      const v = { solicitante: $('a_solicitante').value.trim(), rut: $('a_rut').value.trim(), tipo: $('a_tipo').value, sub: $('a_sub').value, desc: $('a_desc').value.trim() };
       const err = {};
       if (v.solicitante.length < 3) err.solicitante = 'Ingresa el nombre del solicitante (mínimo 3 caracteres).';
       else if (!/^[\p{L} .'\-]+$/u.test(v.solicitante)) err.solicitante = 'Solo letras, espacios, punto, apóstrofo y guion.';
+      const rut = rutNormalizado(v.rut);
+      if (!v.rut) err.rut = 'El RUT del solicitante es obligatorio.';
+      else if (!rut) err.rut = 'El RUT no es válido (ejemplo: 12345678-5).';
       if (!v.tipo) err.tipo = 'Selecciona un tipo de atención.';
       if (!v.sub) err.sub = 'Selecciona una sub atención.';
       if (v.desc.length < 5) err.desc = 'Describe la atención (mínimo 5 caracteres).';
       else if (/[<>]/.test(v.desc)) err.desc = 'La descripción no puede contener los símbolos < o >.';
-      ['solicitante', 'tipo', 'sub', 'desc'].forEach(k => { $('ea_' + k).textContent = err[k] || ''; $('a_' + k).classList.toggle('invalido', !!err[k]); });
+      ['solicitante', 'rut', 'tipo', 'sub', 'desc'].forEach(k => { $('ea_' + k).textContent = err[k] || ''; $('a_' + k).classList.toggle('invalido', !!err[k]); });
       if (Object.keys(err).length) { aviso('warning', 'Revisa el formulario', 'Hay campos obligatorios o con formato incorrecto.'); return; }
 
       enviando = true; $('a_guardar').disabled = true;
-      const r = await api('/atenciones', { method: 'POST', body: { solicitante: v.solicitante, id_tipo: Number(v.tipo), id_sub_atencion: Number(v.sub), descripcion: v.desc } });
+      const r = await api('/atenciones', { method: 'POST', body: { solicitante: v.solicitante, rut_solicitante: rut, id_tipo: Number(v.tipo), id_sub_atencion: Number(v.sub), descripcion: v.desc } });
       enviando = false; $('a_guardar').disabled = false;
       if (!r.ok) { aviso(r.status === 403 ? 'warning' : 'error', 'No se pudo guardar', r.data.message || 'Error del servidor.'); return; }
       sucio = false;
@@ -849,6 +999,7 @@
     const c = await api('/lookup/config');
     if (c.ok) config = c.data;
     pintarCabecera(); pintarMenu();
+    pintarPeriodo();   // sin await: la insignia aparece cuando responda, sin retrasar la pantalla
     abrir(primero());
   })();
   window.addEventListener('beforeunload', e => { if (sucio) { e.preventDefault(); e.returnValue = ''; } });

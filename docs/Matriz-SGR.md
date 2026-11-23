@@ -2,9 +2,10 @@
 
 ## Instalación (después de copiar el código)
 1. Respaldo: `sudo mysqldump sgr_laserena_db > ~/respaldo_sgr_$(date +%F).sql`
-2. Crear tablas (solo agrega, no borra; los dos son repetibles):
+2. Crear tablas (solo agrega, no borra; los tres son repetibles):
    `mysql -u root -p sgr_laserena_db < database/03_matriz.sql`
    `mysql -u root -p sgr_laserena_db < database/04_matriz_ampliacion.sql`
+   `mysql -u root -p sgr_laserena_db < database/05_mejoras.sql`
 3. Cargar período, ítems, cargos y metas: `node scripts/preparar-matriz.js` (simulación) y luego `node scripts/preparar-matriz.js --aplicar`.
    Los roles que ya existen reciben los módulos nuevos sin perder los que tenían.
 4. Solo para demostración: `node scripts/preparar-matriz.js --aplicar --clave-demo='...' --datos-demo` crea un usuario por cargo (`apoyo@demo.sgr.cl`, `organizaciones@…`, `social@…`, `planificacion@…`, `servicios@…`, `seguridad@…`, `compras@…`) con gestiones y tubo **ficticios**.
@@ -17,7 +18,7 @@
 | # | Regla | Cómo se aplica |
 |---|---|---|
 | 1 | Si el usuario atendido es el delegado, no puntúa | Casilla «el usuario es el delegado» y detección por nombre contra los delegados de la delegación. Se guarda como gestión, sin puntaje. |
-| 2 | Sin nombre y teléfono del usuario, no puntúa | Solo en los ítems marcados «exige contacto» (Metas por cargo). Teléfono validado. |
+| 2 | Sin nombre y teléfono del usuario, no puntúa | Solo en los ítems marcados «exige contacto» (Metas por cargo). Teléfono validado. Desde la revisión con la municipalidad también se exige el **RUT** del usuario atendido. |
 | 3 | Máximo 7 gestiones por día | Por persona y día (parámetro del período). **Supuesto:** las emergencias no cuentan para el tope. |
 | 4 | Cierre semanal | La semana anterior se puede ingresar hasta el martes siguiente (parámetro «día de cierre»). También rige para editar y eliminar. Fechas futuras no se aceptan. |
 | 5 | Coordinación previa no puntúa | Casilla «es una coordinación previa». |
@@ -52,6 +53,16 @@ Apoyo Administrativo, Organizaciones Comunitarias, Gestor Social, Gestión y Pla
 - **Tubo de cartas (Oficina de Partes):** módulo con código `CAR-00001`, estados En proceso / Aprobada / Finalizada / No aplica, pronunciamiento, derivación y resumen por estado (el total no cuenta «No aplica», como en la planilla). Lo registra la jefatura; los cargos lo ven.
 - **Catálogo de organizaciones:** juntas de vecinos, clubes y centros de madres, con importador. El tubo permite buscar la organización al escribir; completa el solicitante y el territorio. No se puede borrar una organización que está en uso.
 - **Cargo Delegado:** el descriptor lo incluye, pero la matriz no trae metas para él, así que no se inventaron: se cargan desde «Metas por cargo» cuando la municipalidad las defina.
+
+## Tercera parte: cambios pedidos en la revisión con la Municipalidad
+Todo lo de esta sección se instala con `database/05_mejoras.sql`.
+
+- **RUT obligatorio en las consultas.** El ingreso de atención ciudadana ahora exige el RUT del solicitante, validado con su dígito verificador y guardado normalizado (`12345678-5`). Sin RUT no se puede registrar la atención: es lo que permite identificar al vecino y evitar que la misma consulta se cargue muchas veces. En el **registro de gestiones** el RUT se pide en los ítems marcados «exige contacto», y su ausencia hace que la gestión se guarde **sin puntaje**, igual que faltaba el nombre o el teléfono (regla 2).
+- **Directiva de las organizaciones.** Módulo nuevo «Directiva de organizaciones»: una fila por integrante, con cargo (Presidente, Vicepresidente, Secretario, Tesorero, Director, Delegado, Otro), nombre, RUT, teléfono, correo y el período de vigencia. Se busca la organización escribiendo las primeras letras. La mantiene el cargo **Organizaciones Comunitarias** y la jefatura; el resto solo la consulta. Al borrar una organización se borra su directiva.
+- **Tubo en dos vistas.** El tubo de trabajo se puede ver como **tablero** (columnas) o como **grilla** (filas para leer y comparar). La elección queda guardada en el navegador de cada usuario.
+- **Arrastrar y soltar.** En el tablero, las tarjetas se mueven a la columna siguiente arrastrándolas. Solo se aceptan saltos de un paso hacia adelante: la interfaz no deja soltar en una columna anterior y el servidor aplica la misma regla, así que arrastrar nunca otorga un permiso que no se tiene. El botón de avanzar sigue existiendo para quien prefiera usarlo o no pueda arrastrar.
+- **No se agenda en el pasado.** La fecha de compromiso del tubo no puede ser anterior a hoy, ni al crear ni al cambiarla. Editar otros campos de una gestión antigua sigue funcionando: la regla solo se aplica cuando la fecha cambia.
+- **Período visible.** La barra superior muestra siempre el período de la matriz en el que se está trabajando, con el día corrido del trimestre y el avance que corresponde a la fecha. Si hoy no cae dentro de ningún período activo lo dice, porque sin período no se pueden registrar gestiones. Lo ve cualquier usuario autenticado: es contexto de la sesión, no un módulo con permisos.
 
 ## Pendiente
 - Los puntos 6 y 10 del correo son criterios de evaluación, no reglas técnicas, y no se programaron.

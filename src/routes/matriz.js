@@ -21,6 +21,31 @@ const idValido = v => { const n = Number(v); return Number.isInteger(n) && n > 0
 const veEquipo = auth => puede(auth.permisos, 'equipo', 'ver');
 const fechasTexto = f => ({ ...f, fecha_solicitud: aFechaTexto(f.fecha_solicitud), fecha_compromiso: aFechaTexto(f.fecha_compromiso), fecha_realizado: aFechaTexto(f.fecha_realizado) });
 
+// ─── Período vigente ─────────────────────────────────────────────────────────
+// Contexto de la sesión, no un módulo: cualquier usuario autenticado debe poder ver
+// en qué trimestre está trabajando y cuánto lleva corrido, sin permisos especiales.
+router.get('/periodo-vigente', authRequired, async (req, res) => {
+  try {
+    const hoy = hoyChile();
+    const periodo = await periodoDe(hoy);
+    if (!periodo) return res.json({ status: 'success', data: null, hoy });
+    const { objetivoDelDia } = require('../utils/puntaje');
+    const o = objetivoDelDia({ periodo, hoy });
+    const v = ventanaIngreso(hoy, periodo.cierre_dia_semana);
+    res.json({
+      status: 'success', hoy,
+      data: {
+        id: periodo.id, nombre: periodo.nombre,
+        fecha_inicio: periodo.fecha_inicio, fecha_fin: periodo.fecha_fin,
+        dias: o.diasPeriodo, transcurridos: o.transcurridos, objetivo: o.objetivo,
+        cierre_dia_semana: periodo.cierre_dia_semana, max_gestiones_dia: periodo.max_gestiones_dia,
+        tope_item: periodo.tope_item, tope_total: periodo.tope_total,
+        ingreso_desde: v.desde < periodo.fecha_inicio ? periodo.fecha_inicio : v.desde
+      }
+    });
+  } catch (err) { falla(res, err, 'Error al consultar el período.'); }
+});
+
 // ─── Listas auxiliares para los formularios ──────────────────────────────────
 // Ítems que el usuario puede registrar (las metas de su cargo en el período vigente) y la ventana de fechas permitida.
 router.get('/lookup/items-mios', authRequired, requirePermiso([['gestiones', 'crear'], ['gestiones', 'editar']]), async (req, res) => {

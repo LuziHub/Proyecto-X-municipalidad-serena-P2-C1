@@ -72,13 +72,14 @@ test('objetivo y semáforo: las ausencias bajan el objetivo', () => {
 });
 
 test('reglas 1, 2 y 5 en evaluarPuntaje', () => {
-  const ok = { contactoNombre: 'Ana Pérez', contactoTelefono: '+56912345678', requiereContacto: true, nombresDelegados: ['Diego Delegado'] };
+  const ok = { contactoNombre: 'Ana Pérez', contactoTelefono: '+56912345678', contactoRut: '12345678-5', requiereContacto: true, nombresDelegados: ['Diego Delegado'] };
   assert.equal(evaluarPuntaje(ok).puntua, true);
   assert.equal(evaluarPuntaje({ ...ok, usuarioEsDelegado: true }).puntua, false);
   assert.equal(evaluarPuntaje({ ...ok, contactoNombre: ' diego  DELEGADO ' }).puntua, false);   // sin importar mayúsculas ni espacios
   assert.equal(evaluarPuntaje({ ...ok, esCoordinacion: true }).puntua, false);
   assert.equal(evaluarPuntaje({ ...ok, contactoTelefono: '123' }).puntua, false);
-  assert.equal(evaluarPuntaje({ ...ok, requiereContacto: false, contactoNombre: '', contactoTelefono: '' }).puntua, true);
+  assert.equal(evaluarPuntaje({ ...ok, contactoRut: '' }).puntua, false);   // sin RUT no se puede identificar al vecino
+  assert.equal(evaluarPuntaje({ ...ok, requiereContacto: false, contactoNombre: '', contactoTelefono: '', contactoRut: '' }).puntua, true);
 });
 
 test('regla 4: la semana anterior se puede ingresar hasta el martes inclusive', () => {

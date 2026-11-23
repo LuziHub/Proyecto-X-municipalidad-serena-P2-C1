@@ -22,7 +22,7 @@ modulosValidos.forEach(m => {
 const COLUMNAS_PRIVADAS = /(pass|clave|contrase|token|secret|hash)/i;
 const limpiar = fila => Object.fromEntries(Object.entries(fila).filter(([k]) => !COLUMNAS_PRIVADAS.test(k)));
 // Columnas DATE: se envían como AAAA-MM-DD (un Date en JSON cambiaría de día según la zona horaria).
-const COLUMNAS_FECHA = new Set(['fecha_gestion', 'fecha_solicitud', 'fecha_compromiso', 'fecha_realizado', 'fecha_desde', 'fecha_hasta', 'fecha_inicio', 'fecha_fin', 'fecha', 'fecha_verificacion', 'fecha_actividad', 'fecha_constitucion', 'fecha_inscripcion']);
+const COLUMNAS_FECHA = new Set(['fecha_gestion', 'fecha_solicitud', 'fecha_compromiso', 'fecha_realizado', 'fecha_desde', 'fecha_hasta', 'fecha_inicio', 'fecha_fin', 'fecha', 'fecha_verificacion', 'fecha_actividad', 'fecha_constitucion', 'fecha_inscripcion', 'fecha_termino']);
 
 const error = (status, message) => ({ status, message });
 const responderError = (res, e) => res.status(e.status).json({ status: 'error', message: e.message, ...(e.extra || {}) });

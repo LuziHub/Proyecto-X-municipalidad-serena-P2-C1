@@ -47,3 +47,12 @@
 .tarjeta .cod { font-weight:800; font-size:.75rem; color:#475569; }
 .tarjeta.hecha .titulo { text-decoration:line-through; color:#64748b; }
 .tarjeta .meta { color:#475569; font-size:.75rem; }
+/* Arrastrar y soltar en el tablero del tubo */
+.tarjeta.movible { cursor:grab; }
+.tarjeta.movible:active { cursor:grabbing; }
+.tarjeta.arrastrando { opacity:.45; }
+.columna.sobre { background:#cbd5e1; outline:2px dashed #DB0032; outline-offset:-4px; }
+/* Selector de vista (tablero / grilla) */
+.grupo-vista { display:inline-flex; gap:.25rem; }
+.grupo-vista .activa { background:#DB0032; color:#fff; border-color:#DB0032; }
+@media (prefers-reduced-motion: reduce) { .tarjeta.arrastrando { opacity:1; } }

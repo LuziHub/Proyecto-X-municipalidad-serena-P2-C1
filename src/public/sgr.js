@@ -72,3 +72,18 @@ function hoyLocal() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+// RUT chileno: valida el dígito verificador y devuelve «12345678-5», o null si no es válido.
+// Misma regla que el servidor (src/utils/validar.js): aquí solo evita el viaje al servidor.
+function rutNormalizado(texto) {
+  const limpio = String(texto || '').replace(/[.\s]/g, '').toUpperCase();
+  const m = /^(\d{1,8})-?([\dK])$/.exec(limpio);
+  if (!m) return null;
+  let suma = 0, factor = 2;
+  for (let i = m[1].length - 1; i >= 0; i--) {
+    suma += Number(m[1][i]) * factor;
+    factor = factor === 7 ? 2 : factor + 1;
+  }
+  const resto = 11 - (suma % 11);
+  const dv = resto === 11 ? '0' : resto === 10 ? 'K' : String(resto);
+  return dv === m[2] ? `${Number(m[1])}-${dv}` : null;
+}

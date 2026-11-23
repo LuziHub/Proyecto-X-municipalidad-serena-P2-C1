@@ -139,8 +139,8 @@ async function main({ aplicar, claveDemo, datosDemo }, log = console.log) {
           const f = sumar(hoy, -((k * 2 + i) % 40));
           if (f < PERIODO.inicio) continue;
           const [g] = await db.query(
-            'INSERT INTO gestiones (codigo, fecha_gestion, actividad, id_item, contacto_nombre, contacto_telefono, puntua, unidades, id_delegacion, id_responsable) VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?, ?)',
-            ['TMP', f, `${ITEMS[m.item].nombre} (demo)`, idItem.get(m.item), m.contacto ? 'Vecino de ejemplo' : null, m.contacto ? '+56912345678' : null, deleg, r.insertId]);
+            'INSERT INTO gestiones (codigo, fecha_gestion, actividad, id_item, contacto_nombre, contacto_telefono, contacto_rut, puntua, unidades, id_delegacion, id_responsable) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)',
+            ['TMP', f, `${ITEMS[m.item].nombre} (demo)`, idItem.get(m.item), m.contacto ? 'Vecino de ejemplo' : null, m.contacto ? '+56912345678' : null, m.contacto ? '12345678-5' : null, deleg, r.insertId]);
           const [, mes, dd] = f.split('-').map(Number);
           n++;
           await db.query('UPDATE gestiones SET codigo = ?, codigo_area = ? WHERE id_gestion = ?',
@@ -163,7 +163,14 @@ async function main({ aplicar, claveDemo, datosDemo }, log = console.log) {
       const [hayOrg] = await db.query("SELECT COUNT(*) AS n FROM organizaciones WHERE nombre LIKE '%(demo)'");
       if (!Number(hayOrg[0].n)) {
         const orgs = [['Junta de Vecinos Villa Ejemplo Norte (demo)', 'CENTRO'], ['Club Deportivo Ejemplo Sur (demo)', 'ANTENA'], ['Centro de Madres Ejemplo (demo)', 'CIAS'], ['Comité de Adelanto Rural Ejemplo (demo)', 'RURAL']];
-        for (const [n, t] of orgs) await db.query("INSERT INTO organizaciones (nombre, territorio, socios_activos, estado) VALUES (?, ?, 25, 'Activo')", [n, t]);
+        // Directiva ficticia para que el módulo no aparezca vacío en la demostración.
+        const directiva = [['Presidente', 'Ana Presidenta de Ejemplo'], ['Secretario', 'Bruno Secretario de Ejemplo'], ['Tesorero', 'Carla Tesorera de Ejemplo']];
+        for (const [n, t] of orgs) {
+          const [o] = await db.query("INSERT INTO organizaciones (nombre, territorio, socios_activos, estado) VALUES (?, ?, 25, 'Activo')", [n, t]);
+          for (const [cargo, quien] of directiva) {
+            await db.query("INSERT INTO organizacion_directiva (id_organizacion, cargo, nombre, telefono, estado) VALUES (?, ?, ?, '+56912345678', 'Activo')", [o.insertId, cargo, quien]);
+          }
+        }
         const [del] = await db.query("SELECT id_usuario FROM usuarios WHERE correo = 'delegado@demo.sgr.cl'");
         const resp = del[0] ? del[0].id_usuario : null;
         if (resp) {
