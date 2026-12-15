@@ -3,7 +3,7 @@ Proyecto Integrado · Ingeniería en Informática · INACAP La Serena · Segunda
 
 ## Integrantes
 - Luciano Marcelo Balbontín Saavedra
-- _(agregar a los demás integrantes del equipo)_
+- Robert Andres Araos Araya
 
 ## Descripción
 Plataforma web institucional para la gestión de atenciones ciudadanas por delegación municipal: acceso con roles y permisos, mantenedores de catálogos, ingreso de atenciones y exportación a Excel. Las alertas y confirmaciones usan SweetAlert2.
